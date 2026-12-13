@@ -79,53 +79,74 @@ export const DEFAULT_CALM_PREFERENCE: CalmPreference = {
   noBuiltIns: false,
 };
 
-let calm = DEFAULT_CALM_PREFERENCE.active;
-let thinkingVisible = DEFAULT_CALM_PREFERENCE.thinking;
-let skillsVisible = DEFAULT_CALM_PREFERENCE.skills;
-let noBuiltIns = DEFAULT_CALM_PREFERENCE.noBuiltIns;
-let stockExportRendering = false;
+/**
+ * Presentation state is shared by every copy of this module in the process.
+ *
+ * Pi can run the extension more than once in one process (reload, session
+ * replacement, in-process agents), and each run gets fresh module copies. The
+ * transcript patches are installed once per process, so a per-copy state would
+ * let `/calm` change one copy while the patches obey another.
+ */
+type CalmSharedState = {
+  calm: boolean;
+  thinkingVisible: boolean;
+  skillsVisible: boolean;
+  noBuiltIns: boolean;
+  stockExportRendering: boolean;
+};
+
+const CALM_SHARED_STATE = Symbol.for("pi-calm:state");
+const shared = ((globalThis as { [key: symbol]: CalmSharedState | undefined })[
+  CALM_SHARED_STATE
+] ??= {
+  calm: DEFAULT_CALM_PREFERENCE.active,
+  thinkingVisible: DEFAULT_CALM_PREFERENCE.thinking,
+  skillsVisible: DEFAULT_CALM_PREFERENCE.skills,
+  noBuiltIns: DEFAULT_CALM_PREFERENCE.noBuiltIns,
+  stockExportRendering: false,
+});
 
 export function calmTranscriptClassIsVisible(
   itemClass: CalmTranscriptClass,
 ): boolean {
-  if (itemClass === "assistant-thinking" && thinkingVisible) return true;
+  if (itemClass === "assistant-thinking" && shared.thinkingVisible) return true;
   return CALM_VISIBLE_CLASSES.has(itemClass);
 }
 
 export function setCalmPresentation(active: boolean): void {
-  calm = active;
+  shared.calm = active;
 }
 
 export function setCalmThinkingVisible(visible: boolean): void {
-  thinkingVisible = visible;
+  shared.thinkingVisible = visible;
 }
 
 export function setCalmSkillsVisible(visible: boolean): void {
-  skillsVisible = visible;
+  shared.skillsVisible = visible;
 }
 
 export function setCalmStockExportRendering(active: boolean): void {
-  stockExportRendering = active;
+  shared.stockExportRendering = active;
 }
 
 export function calmPresentationIsActive(): boolean {
-  return calm;
+  return shared.calm;
 }
 
 export function calmThinkingIsVisible(): boolean {
-  return thinkingVisible;
+  return shared.thinkingVisible;
 }
 
 export function calmSkillsAreVisible(): boolean {
-  return skillsVisible;
+  return shared.skillsVisible;
 }
 
 export function getCalmPreference(): CalmPreference {
   return {
-    active: calm,
-    thinking: thinkingVisible,
-    skills: skillsVisible,
-    noBuiltIns,
+    active: shared.calm,
+    thinking: shared.thinkingVisible,
+    skills: shared.skillsVisible,
+    noBuiltIns: shared.noBuiltIns,
   };
 }
 
@@ -134,15 +155,17 @@ export function getCalmPreference(): CalmPreference {
  * Does not touch stockExportRendering.
  */
 export function applyCalmPreference(preference: CalmPreference): void {
-  calm = preference.active;
-  thinkingVisible = preference.thinking;
-  skillsVisible = preference.skills;
-  noBuiltIns = preference.noBuiltIns ?? false;
+  shared.calm = preference.active;
+  shared.thinkingVisible = preference.thinking;
+  shared.skillsVisible = preference.skills;
+  shared.noBuiltIns = preference.noBuiltIns ?? false;
 }
 
 export function calmPresentationHides(itemClass: CalmTranscriptClass): boolean {
   return (
-    calm && !stockExportRendering && !calmTranscriptClassIsVisible(itemClass)
+    shared.calm &&
+    !shared.stockExportRendering &&
+    !calmTranscriptClassIsVisible(itemClass)
   );
 }
 
@@ -177,9 +200,9 @@ export function calmToolCallIsVisible(
   toolName: unknown,
   args: unknown,
 ): boolean {
-  if (!calm || stockExportRendering) return true;
-  if (skillsVisible && isSkillReadToolCall(toolName, args)) return true;
-  if (!noBuiltIns) return false;
+  if (!shared.calm || shared.stockExportRendering) return true;
+  if (shared.skillsVisible && isSkillReadToolCall(toolName, args)) return true;
+  if (!shared.noBuiltIns) return false;
   return (
     typeof toolName !== "string" ||
     !CALM_NO_BUILT_INS_TOOL_NAMES.has(toolName)

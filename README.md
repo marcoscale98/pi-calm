@@ -169,6 +169,7 @@ extensions/calm/
     operational-user-layout.ts  # operational user-row zero-height adapter
     working-lock.ts          # force Working... always visible
 tests/self-check.ts          # lightweight presentation-helper self-check
+tests/multi-instance.ts      # /calm keeps working with several copies of the extension in one process
 ```
 
 ## Credits
